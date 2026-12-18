@@ -1,0 +1,716 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHexColor(color) {
+      return color is string && color.size() == 7 && color.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'photoURL', 'jobTitle', 'company', 'location',
+          'bio', 'website', 'profileEdited', 'avatarCustomized',
+          'mapsCreatedCount', 'invitesSentCount', 'workspacesCreatedCount',
+          'unlockedAchievements', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (!('jobTitle' in data) || (data.jobTitle is string && data.jobTitle.size() <= 80))
+        && (!('company' in data) || (data.company is string && data.company.size() <= 80))
+        && (!('location' in data) || (data.location is string && data.location.size() <= 80))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 300))
+        && (!('website' in data) || (data.website is string && data.website.size() <= 200))
+        && (!('profileEdited' in data) || data.profileEdited is bool)
+        && (!('avatarCustomized' in data) || data.avatarCustomized is bool)
+        && (!('mapsCreatedCount' in data) || (data.mapsCreatedCount is number && data.mapsCreatedCount >= 0 && data.mapsCreatedCount <= 100000))
+        && (!('invitesSentCount' in data) || (data.invitesSentCount is number && data.invitesSentCount >= 0 && data.invitesSentCount <= 100000))
+        && (!('workspacesCreatedCount' in data) || (data.workspacesCreatedCount is number && data.workspacesCreatedCount >= 0 && data.workspacesCreatedCount <= 100000))
+        && (
+          !('unlockedAchievements' in data)
+          || (
+            data.unlockedAchievements is list
+            && data.unlockedAchievements.size() <= 20
+            && data.unlockedAchievements.hasOnly([
+              'first_map', 'map_architect', 'map_master',
+              'profile_edited', 'profile_complete', 'avatar_stylist',
+              'first_invite', 'team_connector'
+            ])
+            && (data.unlockedAchievements.size() == 0 || data.unlockedAchievements[0] is string)
+          )
+        )
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+          'id', 'recipientUid', 'actorUid', 'actorName', 'type',
+          'title', 'message', 'read', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'recipientUid', 'actorUid', 'actorName', 'type',
+          'title', 'message', 'targetId', 'targetKind', 'achievementId',
+          'read', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.recipientUid)
+        && isValidId(data.actorUid)
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 80
+        && data.type in [
+          'board_member_joined',
+          'workspace_member_joined',
+          'board_live_join',
+          'achievement_unlocked',
+          'role_changed',
+          'access_revoked'
+        ]
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 240
+        && (!('targetId' in data) || isValidId(data.targetId))
+        && (!('targetKind' in data) || data.targetKind in ['map', 'workspace', 'achievement'])
+        && (
+          !('achievementId' in data)
+          || data.achievementId in [
+            'first_map', 'map_architect', 'map_master',
+            'profile_edited', 'profile_complete', 'avatar_stylist',
+            'first_invite', 'team_connector'
+          ]
+        )
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWorkspace(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'color', 'ownerId', 'ownerName', 'memberIds', 'roles',
+          'memberNames', 'mapIds', 'shareRole', 'shareCode', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'color', 'ownerId', 'ownerName', 'memberIds', 'roles',
+          'memberNames', 'mapIds', 'shareRole', 'shareCode', 'createdAt', 'updatedAt', 'lastJoinCode'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isValidHexColor(data.color)
+        && isValidId(data.ownerId)
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80
+        && data.memberIds is list && data.memberIds.size() >= 1 && data.memberIds.size() <= 25
+        && data.memberIds[0] is string
+        && data.roles is map && data.roles.size() >= 1 && data.roles.size() <= 25
+        && data.memberNames is map && data.memberNames.size() >= 1 && data.memberNames.size() <= 25
+        && data.mapIds is list && data.mapIds.size() <= 100
+        && (data.mapIds.size() == 0 || data.mapIds[0] is string)
+        && data.shareRole in ['none', 'viewer', 'editor']
+        && isValidId(data.shareCode) && data.shareCode.size() >= 8 && data.shareCode.size() <= 64
+        && (!('lastJoinCode' in data) || (data.lastJoinCode is string && data.lastJoinCode.size() <= 200))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceInvite(data) {
+      return data.keys().hasAll(['workspaceId', 'ownerId', 'name', 'color', 'role', 'active', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'ownerId', 'name', 'color', 'role', 'active', 'updatedAt'])
+        && isValidId(data.workspaceId)
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isValidHexColor(data.color)
+        && data.role in ['viewer', 'editor']
+        && data.active is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMindMap(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'ownerId', 'ownerName', 'memberIds', 'roles',
+          'memberNames', 'shareRole', 'shareCode', 'theme', 'layoutMode',
+          'nodeCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'boardType', 'ownerId', 'ownerName', 'workspaceId', 'memberIds', 'roles',
+          'memberNames', 'shareRole', 'shareCode', 'theme', 'layoutMode',
+          'nodeCount', 'createdAt', 'updatedAt', 'lastJoinCode'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && (!('boardType' in data) || data.boardType in ['mindmap', 'whiteboard', 'processflow'])
+        && isValidId(data.ownerId)
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80
+        && (!('workspaceId' in data) || data.workspaceId == null || isValidId(data.workspaceId))
+        && data.memberIds is list && data.memberIds.size() >= 1 && data.memberIds.size() <= 25
+        && data.memberIds[0] is string
+        && data.roles is map && data.roles.size() >= 1 && data.roles.size() <= 25
+        && data.memberNames is map && data.memberNames.size() >= 1 && data.memberNames.size() <= 25
+        && data.shareRole in ['none', 'viewer', 'editor']
+        && isValidId(data.shareCode) && data.shareCode.size() >= 8 && data.shareCode.size() <= 64
+        && data.theme in ['paper', 'sand', 'ice', 'slate', 'midnight', 'charcoal']
+        && data.layoutMode in ['balanced', 'right', 'free']
+        && data.nodeCount is number && data.nodeCount >= 0 && data.nodeCount <= 500
+        && (!('lastJoinCode' in data) || (data.lastJoinCode is string && data.lastJoinCode.size() <= 200))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvite(data) {
+      return data.keys().hasAll(['mapId', 'ownerId', 'title', 'role', 'active', 'updatedAt'])
+        && data.keys().hasOnly(['mapId', 'ownerId', 'title', 'role', 'active', 'updatedAt'])
+        && isValidId(data.mapId)
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.role in ['viewer', 'editor']
+        && data.active is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMapTree(data) {
+      return data.keys().hasAll(['mapId', 'ownerId', 'nodes', 'lastEditedBy', 'updatedAt'])
+        && data.keys().hasOnly(['mapId', 'ownerId', 'nodes', 'lastEditedBy', 'updatedAt'])
+        && isValidId(data.mapId)
+        && isValidId(data.ownerId)
+        && data.nodes is map
+        && data.nodes.size() >= 1
+        && data.nodes.size() <= 500
+        && isValidId(data.lastEditedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWhiteboardState(data) {
+      return data.keys().hasAll(['mapId', 'ownerId', 'items', 'lastEditedBy', 'updatedAt'])
+        && data.keys().hasOnly(['mapId', 'ownerId', 'items', 'lastEditedBy', 'updatedAt'])
+        && isValidId(data.mapId)
+        && isValidId(data.ownerId)
+        && data.items is map
+        && data.items.size() <= 300
+        && isValidId(data.lastEditedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProcessFlowState(data) {
+      return data.keys().hasAll(['mapId', 'ownerId', 'nodes', 'edges', 'lanes', 'lastEditedBy', 'updatedAt'])
+        && data.keys().hasOnly(['mapId', 'ownerId', 'nodes', 'edges', 'lanes', 'lastEditedBy', 'updatedAt'])
+        && isValidId(data.mapId)
+        && isValidId(data.ownerId)
+        && data.nodes is map
+        && data.nodes.size() <= 300
+        && data.edges is map
+        && data.edges.size() <= 500
+        && data.lanes is map
+        && data.lanes.size() <= 50
+        && isValidId(data.lastEditedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    // Master-gate workspace helpers (ONLY used in get/create/update, NEVER in allow list)
+    function isWorkspaceMember(wsId) {
+      return isValidId(wsId)
+        && exists(/databases/$(database)/documents/workspaces/$(wsId))
+        && (
+          request.auth.uid == get(/databases/$(database)/documents/workspaces/$(wsId)).data.ownerId
+          || request.auth.uid in get(/databases/$(database)/documents/workspaces/$(wsId)).data.memberIds
+        );
+    }
+
+    function isWorkspaceEditor(wsId) {
+      return isValidId(wsId)
+        && exists(/databases/$(database)/documents/workspaces/$(wsId))
+        && (
+          request.auth.uid == get(/databases/$(database)/documents/workspaces/$(wsId)).data.ownerId
+          || (
+            request.auth.uid in get(/databases/$(database)/documents/workspaces/$(wsId)).data.memberIds
+            && get(/databases/$(database)/documents/workspaces/$(wsId)).data.roles[request.auth.uid] in ['owner', 'editor']
+          )
+        );
+    }
+
+    function canReadMapDoc(mapData) {
+      return request.auth.uid == mapData.ownerId
+        || request.auth.uid in mapData.memberIds
+        || (
+          'workspaceId' in mapData
+          && mapData.workspaceId is string
+          && isWorkspaceMember(mapData.workspaceId)
+        );
+    }
+
+    function canEditMapDoc(mapData) {
+      return request.auth.uid == mapData.ownerId
+        || (
+          request.auth.uid in mapData.memberIds
+          && mapData.roles[request.auth.uid] in ['owner', 'editor']
+        )
+        || (
+          'workspaceId' in mapData
+          && mapData.workspaceId is string
+          && isWorkspaceEditor(mapData.workspaceId)
+        );
+    }
+
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Owner edits profile details
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'photoURL', 'jobTitle', 'company', 'location',
+            'bio', 'website', 'profileEdited', 'updatedAt'
+          ])
+          ||
+          // Action 2: Gamification progress counters & earned achievements sync
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'avatarCustomized', 'mapsCreatedCount', 'invitesSentCount',
+            'workspacesCreatedCount', 'unlockedAchievements', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId;
+
+      match /notifications/{notificationId} {
+        allow get: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(notificationId)
+          && request.auth.uid == userId;
+
+        allow list: if isVerifiedUser()
+          && isValidId(userId)
+          && request.auth.uid == userId
+          && existing().recipientUid == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(notificationId)
+          && isValidNotification(incoming())
+          && incoming().id == notificationId
+          && incoming().recipientUid == userId
+          && incoming().actorUid == request.auth.uid
+          && incoming().read == false
+          && incoming().createdAt == request.time
+          && (
+            // Action 1: Self-generated notifications (focus-deferred achievements & live join log)
+            (
+              userId == request.auth.uid
+              && incoming().type in ['achievement_unlocked', 'board_live_join']
+            )
+            ||
+            // Action 2: Collaborator joined a shared board -> notifies board owner
+            (
+              incoming().type == 'board_member_joined'
+              && incoming().targetKind == 'map'
+              && 'targetId' in incoming()
+              && isValidId(incoming().targetId)
+              && exists(/databases/$(database)/documents/maps/$(incoming().targetId))
+              && get(/databases/$(database)/documents/maps/$(incoming().targetId)).data.ownerId == userId
+              && request.auth.uid in get(/databases/$(database)/documents/maps/$(incoming().targetId)).data.memberIds
+            )
+            ||
+            // Action 3: Collaborator joined a shared workspace -> notifies workspace owner
+            (
+              incoming().type == 'workspace_member_joined'
+              && incoming().targetKind == 'workspace'
+              && 'targetId' in incoming()
+              && isValidId(incoming().targetId)
+              && exists(/databases/$(database)/documents/workspaces/$(incoming().targetId))
+              && get(/databases/$(database)/documents/workspaces/$(incoming().targetId)).data.ownerId == userId
+              && request.auth.uid in get(/databases/$(database)/documents/workspaces/$(incoming().targetId)).data.memberIds
+            )
+            ||
+            // Action 4: Board or workspace owner updates member role or revokes access -> notifies member
+            (
+              incoming().type in ['role_changed', 'access_revoked']
+              && 'targetId' in incoming()
+              && isValidId(incoming().targetId)
+              && (
+                (
+                  incoming().targetKind == 'map'
+                  && exists(/databases/$(database)/documents/maps/$(incoming().targetId))
+                  && get(/databases/$(database)/documents/maps/$(incoming().targetId)).data.ownerId == request.auth.uid
+                  && userId in get(/databases/$(database)/documents/maps/$(incoming().targetId)).data.memberIds
+                )
+                ||
+                (
+                  incoming().targetKind == 'workspace'
+                  && exists(/databases/$(database)/documents/workspaces/$(incoming().targetId))
+                  && get(/databases/$(database)/documents/workspaces/$(incoming().targetId)).data.ownerId == request.auth.uid
+                  && userId in get(/databases/$(database)/documents/workspaces/$(incoming().targetId)).data.memberIds
+                )
+              )
+            )
+          );
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(notificationId)
+          && request.auth.uid == userId
+          && existing().recipientUid == request.auth.uid
+          && isValidNotification(incoming())
+          && incoming().id == existing().id
+          && incoming().recipientUid == existing().recipientUid
+          && incoming().actorUid == existing().actorUid
+          && incoming().type == existing().type
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+          && incoming().read == true;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(notificationId)
+          && request.auth.uid == userId
+          && existing().recipientUid == request.auth.uid;
+      }
+    }
+
+    match /workspaces/{workspaceId} {
+      allow get: if isVerifiedUser()
+        && isValidId(workspaceId)
+        && (existing().ownerId == request.auth.uid || request.auth.uid in existing().memberIds);
+
+      allow list: if isVerifiedUser()
+        && (existing().ownerId == request.auth.uid || request.auth.uid in existing().memberIds);
+
+      allow create: if isVerifiedUser()
+        && isValidId(workspaceId)
+        && isValidWorkspace(incoming())
+        && incoming().id == workspaceId
+        && incoming().ownerId == request.auth.uid
+        && incoming().memberIds.size() == 1
+        && incoming().memberIds[0] == request.auth.uid
+        && incoming().roles.keys().hasOnly([request.auth.uid])
+        && incoming().roles[request.auth.uid] == 'owner'
+        && incoming().memberNames.keys().hasOnly([request.auth.uid])
+        && incoming().memberNames[request.auth.uid] is string
+        && incoming().memberNames[request.auth.uid].size() >= 1
+        && incoming().memberNames[request.auth.uid].size() <= 80
+        && incoming().mapIds.size() == 0
+        && !('lastJoinCode' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(workspaceId)
+        && isValidWorkspace(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Owner updates workspace name, color, sharing, or mapIds
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'color', 'shareRole', 'shareCode', 'mapIds', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 2: Owner manages workspace collaborator membership or revokes all sharing
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'memberIds', 'roles', 'memberNames', 'shareRole', 'shareCode', 'updatedAt'
+            ])
+            && existing().ownerId in incoming().memberIds
+            && incoming().roles[existing().ownerId] == 'owner'
+          )
+          ||
+          // Action 3: Workspace editor links or unlinks maps inside this workspace
+          (
+            request.auth.uid in existing().memberIds
+            && existing().roles[request.auth.uid] in ['owner', 'editor']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'mapIds', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 4: New collaborator joins workspace via valid shareCode bound to their UID
+          (
+            !(request.auth.uid in existing().memberIds)
+            && existing().shareRole in ['viewer', 'editor']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'memberIds', 'roles', 'memberNames', 'lastJoinCode', 'updatedAt'
+            ])
+            && incoming().lastJoinCode == existing().shareCode + '_' + request.auth.uid
+            && incoming().memberIds.size() == existing().memberIds.size() + 1
+            && incoming().memberIds.hasAll(existing().memberIds)
+            && request.auth.uid in incoming().memberIds
+            && incoming().roles.diff(existing().roles).affectedKeys().hasOnly([request.auth.uid])
+            && incoming().roles[request.auth.uid] == existing().shareRole
+            && incoming().memberNames.diff(existing().memberNames).affectedKeys().hasOnly([request.auth.uid])
+            && incoming().memberNames[request.auth.uid] is string
+            && incoming().memberNames[request.auth.uid].size() >= 1
+            && incoming().memberNames[request.auth.uid].size() <= 80
+          )
+          ||
+          // Action 5: Non-owner collaborator voluntarily leaves the workspace
+          (
+            request.auth.uid in existing().memberIds
+            && request.auth.uid != existing().ownerId
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'memberIds', 'roles', 'memberNames', 'updatedAt'
+            ])
+            && !(request.auth.uid in incoming().memberIds)
+            && incoming().memberIds.size() == existing().memberIds.size() - 1
+            && existing().memberIds.hasAll(incoming().memberIds)
+            && incoming().roles.diff(existing().roles).removedKeys().hasOnly([request.auth.uid])
+            && incoming().roles.diff(existing().roles).addedKeys().size() == 0
+            && incoming().roles.diff(existing().roles).changedKeys().size() == 0
+            && incoming().memberNames.diff(existing().memberNames).removedKeys().hasOnly([request.auth.uid])
+            && incoming().memberNames.diff(existing().memberNames).addedKeys().size() == 0
+            && incoming().memberNames.diff(existing().memberNames).changedKeys().size() == 0
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(workspaceId)
+        && existing().ownerId == request.auth.uid;
+
+      match /invites/{inviteCode} {
+        allow get: if isVerifiedUser() && isValidId(workspaceId) && isValidId(inviteCode);
+        allow list: if false;
+        allow create: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(inviteCode)
+          && isValidWorkspaceInvite(incoming())
+          && incoming().workspaceId == workspaceId
+          && incoming().ownerId == request.auth.uid
+          && incoming().updatedAt == request.time
+          && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid;
+        allow update: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(inviteCode)
+          && isValidWorkspaceInvite(incoming())
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'color', 'role', 'active', 'updatedAt']);
+        allow delete: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(inviteCode)
+          && get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid;
+      }
+    }
+
+    match /maps/{mapId} {
+      allow get: if isVerifiedUser()
+        && isValidId(mapId)
+        && canReadMapDoc(existing());
+
+      allow list: if isVerifiedUser()
+        && (existing().ownerId == request.auth.uid || request.auth.uid in existing().memberIds);
+
+      allow create: if isVerifiedUser()
+        && isValidId(mapId)
+        && isValidMindMap(incoming())
+        && incoming().id == mapId
+        && incoming().ownerId == request.auth.uid
+        && (
+          !('workspaceId' in incoming())
+          || incoming().workspaceId == null
+          || isWorkspaceEditor(incoming().workspaceId)
+        )
+        && incoming().memberIds.size() == 1
+        && incoming().memberIds[0] == request.auth.uid
+        && incoming().roles.keys().hasOnly([request.auth.uid])
+        && incoming().roles[request.auth.uid] == 'owner'
+        && incoming().memberNames.keys().hasOnly([request.auth.uid])
+        && incoming().memberNames[request.auth.uid] is string
+        && incoming().memberNames[request.auth.uid].size() >= 1
+        && incoming().memberNames[request.auth.uid].size() <= 80
+        && !('lastJoinCode' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(mapId)
+        && isValidMindMap(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Owner updates map metadata, sharing, theme/layout, or workspace assignment
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'shareRole', 'shareCode', 'theme', 'layoutMode', 'nodeCount', 'workspaceId', 'updatedAt'
+            ])
+            && (
+              !('workspaceId' in incoming().diff(existing()).affectedKeys())
+              || !('workspaceId' in incoming())
+              || incoming().workspaceId == null
+              || isWorkspaceEditor(incoming().workspaceId)
+            )
+          )
+          ||
+          // Action 2: Owner manages collaborator membership or revokes all sharing
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'memberIds', 'roles', 'memberNames', 'shareRole', 'shareCode', 'updatedAt'
+            ])
+            && existing().ownerId in incoming().memberIds
+            && incoming().roles[existing().ownerId] == 'owner'
+          )
+          ||
+          // Action 3: Direct map editor or workspace editor updates title, theme, layoutMode, or nodeCount
+          (
+            canEditMapDoc(existing())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'theme', 'layoutMode', 'nodeCount', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 4: New collaborator joins via valid invite shareCode bound to their UID
+          (
+            !(request.auth.uid in existing().memberIds)
+            && existing().shareRole in ['viewer', 'editor']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'memberIds', 'roles', 'memberNames', 'lastJoinCode', 'updatedAt'
+            ])
+            && incoming().lastJoinCode == existing().shareCode + '_' + request.auth.uid
+            && incoming().memberIds.size() == existing().memberIds.size() + 1
+            && incoming().memberIds.hasAll(existing().memberIds)
+            && request.auth.uid in incoming().memberIds
+            && incoming().roles.diff(existing().roles).affectedKeys().hasOnly([request.auth.uid])
+            && incoming().roles[request.auth.uid] == existing().shareRole
+            && incoming().memberNames.diff(existing().memberNames).affectedKeys().hasOnly([request.auth.uid])
+            && incoming().memberNames[request.auth.uid] is string
+            && incoming().memberNames[request.auth.uid].size() >= 1
+            && incoming().memberNames[request.auth.uid].size() <= 80
+          )
+          ||
+          // Action 5: Non-owner collaborator voluntarily leaves the board
+          (
+            request.auth.uid in existing().memberIds
+            && request.auth.uid != existing().ownerId
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'memberIds', 'roles', 'memberNames', 'updatedAt'
+            ])
+            && !(request.auth.uid in incoming().memberIds)
+            && incoming().memberIds.size() == existing().memberIds.size() - 1
+            && existing().memberIds.hasAll(incoming().memberIds)
+            && incoming().roles.diff(existing().roles).removedKeys().hasOnly([request.auth.uid])
+            && incoming().roles.diff(existing().roles).addedKeys().size() == 0
+            && incoming().roles.diff(existing().roles).changedKeys().size() == 0
+            && incoming().memberNames.diff(existing().memberNames).removedKeys().hasOnly([request.auth.uid])
+            && incoming().memberNames.diff(existing().memberNames).addedKeys().size() == 0
+            && incoming().memberNames.diff(existing().memberNames).changedKeys().size() == 0
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(mapId)
+        && existing().ownerId == request.auth.uid;
+
+      match /invites/{inviteCode} {
+        allow get: if isVerifiedUser() && isValidId(mapId) && isValidId(inviteCode);
+        allow list: if false;
+        allow create: if isVerifiedUser()
+          && isValidId(mapId)
+          && isValidId(inviteCode)
+          && isValidInvite(incoming())
+          && incoming().mapId == mapId
+          && incoming().ownerId == request.auth.uid
+          && incoming().updatedAt == request.time
+          && getAfter(/databases/$(database)/documents/maps/$(mapId)).data.ownerId == request.auth.uid;
+        allow update: if isVerifiedUser()
+          && isValidId(mapId)
+          && isValidId(inviteCode)
+          && isValidInvite(incoming())
+          && incoming().mapId == existing().mapId
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/maps/$(mapId)).data.ownerId == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'role', 'active', 'updatedAt']);
+        allow delete: if isVerifiedUser()
+          && isValidId(mapId)
+          && isValidId(inviteCode)
+          && get(/databases/$(database)/documents/maps/$(mapId)).data.ownerId == request.auth.uid;
+      }
+
+      match /state/{docId} {
+        allow get: if isVerifiedUser()
+          && isValidId(mapId)
+          && docId in ['tree', 'board', 'flow']
+          && canReadMapDoc(get(/databases/$(database)/documents/maps/$(mapId)).data);
+        allow list: if false;
+        allow create: if isVerifiedUser()
+          && isValidId(mapId)
+          && (
+            (docId == 'tree' && isValidMapTree(incoming()))
+            || (docId == 'board' && isValidWhiteboardState(incoming()))
+            || (docId == 'flow' && isValidProcessFlowState(incoming()))
+          )
+          && incoming().mapId == mapId
+          && incoming().ownerId == request.auth.uid
+          && incoming().lastEditedBy == request.auth.uid
+          && incoming().updatedAt == request.time
+          && getAfter(/databases/$(database)/documents/maps/$(mapId)).data.ownerId == request.auth.uid;
+        allow update: if isVerifiedUser()
+          && isValidId(mapId)
+          && (
+            (
+              docId == 'tree'
+              && isValidMapTree(incoming())
+              && incoming().diff(existing()).affectedKeys().hasOnly(['nodes', 'lastEditedBy', 'updatedAt'])
+            )
+            || (
+              docId == 'board'
+              && isValidWhiteboardState(incoming())
+              && incoming().diff(existing()).affectedKeys().hasOnly(['items', 'lastEditedBy', 'updatedAt'])
+            )
+            || (
+              docId == 'flow'
+              && isValidProcessFlowState(incoming())
+              && incoming().diff(existing()).affectedKeys().hasOnly(['nodes', 'edges', 'lanes', 'lastEditedBy', 'updatedAt'])
+            )
+          )
+          && incoming().mapId == existing().mapId
+          && incoming().ownerId == existing().ownerId
+          && incoming().lastEditedBy == request.auth.uid
+          && incoming().updatedAt == request.time
+          && canEditMapDoc(get(/databases/$(database)/documents/maps/$(mapId)).data);
+        allow delete: if isVerifiedUser()
+          && isValidId(mapId)
+          && docId in ['tree', 'board', 'flow']
+          && get(/databases/$(database)/documents/maps/$(mapId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}

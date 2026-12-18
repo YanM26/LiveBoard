@@ -1,0 +1,636 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private-to-owner profile details, preferences, and gamification progress for a signed-in MindWeave user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication user UID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "User display name shown on collaboration badges and cursors."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional avatar URL."
+        },
+        "jobTitle": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional user role or job title."
+        },
+        "company": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional company, team, or organization name."
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional city or region."
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional short bio or focus summary."
+        },
+        "website": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional personal or portfolio URL."
+        },
+        "profileEdited": {
+          "type": "boolean",
+          "description": "Whether the user has customized and saved their profile details."
+        },
+        "avatarCustomized": {
+          "type": "boolean",
+          "description": "Whether the user has customized their 3D avatar."
+        },
+        "mapsCreatedCount": {
+          "type": "number",
+          "description": "Lifetime count of mind maps created or imported by this user."
+        },
+        "invitesSentCount": {
+          "type": "number",
+          "description": "Lifetime count of collaboration invite links enabled or shared by this user."
+        },
+        "workspacesCreatedCount": {
+          "type": "number",
+          "description": "Lifetime count of workspaces created by this user."
+        },
+        "unlockedAchievements": {
+          "type": "array",
+          "description": "Bounded list (max 20) of earned gamification achievement IDs."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile sync."
+        }
+      },
+      "required": ["uid", "displayName", "updatedAt"]
+    },
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Filterable organizational workspace that groups mind maps and supports workspace-scoped sharing.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique workspace identifier."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Workspace display name."
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Hex accent color used for the workspace folder icon."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the workspace creator and owner."
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the workspace owner."
+        },
+        "memberIds": {
+          "type": "array",
+          "description": "Bounded list (max 25) of UIDs with access to this workspace and its maps."
+        },
+        "roles": {
+          "type": "object",
+          "description": "Map of UID to role ('owner' | 'editor' | 'viewer')."
+        },
+        "memberNames": {
+          "type": "object",
+          "description": "Map of UID to display name for workspace members."
+        },
+        "mapIds": {
+          "type": "array",
+          "description": "Bounded list (max 100) of mind map IDs belonging to this workspace."
+        },
+        "shareRole": {
+          "type": "string",
+          "enum": ["none", "viewer", "editor"],
+          "description": "Workspace invite link permission level."
+        },
+        "shareCode": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Secret token required to join this workspace via share link."
+        },
+        "lastJoinCode": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Transient join verification binding (shareCode + '_' + uid)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "color",
+        "ownerId",
+        "ownerName",
+        "memberIds",
+        "roles",
+        "memberNames",
+        "mapIds",
+        "shareRole",
+        "shareCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceInvite": {
+      "title": "WorkspaceInvite",
+      "description": "Token-gated invite preview document for joining a single shared workspace.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent workspace ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Workspace owner UID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Workspace name shown on the invite card."
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Workspace accent color."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["viewer", "editor"],
+          "description": "Role granted upon joining this workspace."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the invite link is currently active."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": ["workspaceId", "ownerId", "name", "color", "role", "active", "updatedAt"]
+    },
+    "MindMap": {
+      "title": "MindMap",
+      "description": "Metadata, access control, workspace assignment, and sharing settings for a collaborative mind map.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique mind map identifier."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Title of the board (mind map or whiteboard)."
+        },
+        "boardType": {
+          "type": "string",
+          "enum": ["mindmap", "whiteboard", "processflow"],
+          "description": "Type of collaborative board ('mindmap' default, 'whiteboard', or 'processflow')."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the creator and owner of the map."
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the map owner."
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Optional workspace ID grouping this mind map for filtering and workspace-scoped sharing."
+        },
+        "memberIds": {
+          "type": "array",
+          "description": "Bounded list (max 25) of UIDs with direct access to this map."
+        },
+        "roles": {
+          "type": "object",
+          "description": "Map of UID to role ('owner' | 'editor' | 'viewer')."
+        },
+        "memberNames": {
+          "type": "object",
+          "description": "Map of UID to display name for collaborator badges."
+        },
+        "shareRole": {
+          "type": "string",
+          "enum": ["none", "viewer", "editor"],
+          "description": "Link-sharing permission level."
+        },
+        "shareCode": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Secret token required to join via share link."
+        },
+        "lastJoinCode": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Transient join verification binding (shareCode + '_' + uid)."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["paper", "sand", "ice", "slate", "midnight", "charcoal"],
+          "description": "Canvas visual surface theme."
+        },
+        "layoutMode": {
+          "type": "string",
+          "enum": ["balanced", "right", "free"],
+          "description": "Automatic layout orientation for branches."
+        },
+        "nodeCount": {
+          "type": "number",
+          "description": "Current number of nodes in the mind map."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "ownerId",
+        "ownerName",
+        "memberIds",
+        "roles",
+        "memberNames",
+        "shareRole",
+        "shareCode",
+        "theme",
+        "layoutMode",
+        "nodeCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InvitePreview": {
+      "title": "InvitePreview",
+      "description": "Token-gated invite preview document for joining a single shared mind map.",
+      "type": "object",
+      "properties": {
+        "mapId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent mind map ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Map owner UID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Mind map title shown on the invite card."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["viewer", "editor"],
+          "description": "Role granted upon joining this mind map."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the invite link is currently active."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": ["mapId", "ownerId", "title", "role", "active", "updatedAt"]
+    },
+    "MindMapTree": {
+      "title": "MindMapTree",
+      "description": "Granular map of mind map nodes keyed by nodeId for atomic concurrent updates.",
+      "type": "object",
+      "properties": {
+        "mapId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent mind map ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID matching the parent MindMap."
+        },
+        "nodes": {
+          "type": "object",
+          "description": "Dictionary of mind map nodes keyed by node ID."
+        },
+        "lastEditedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the collaborator who performed the latest persisted edit."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest persisted edit."
+        }
+      },
+      "required": ["mapId", "ownerId", "nodes", "lastEditedBy", "updatedAt"]
+    },
+    "WhiteboardState": {
+      "title": "WhiteboardState",
+      "description": "Granular map of collaborative whiteboard items keyed by itemId for atomic concurrent updates.",
+      "type": "object",
+      "properties": {
+        "mapId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent board ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID matching the parent board."
+        },
+        "items": {
+          "type": "object",
+          "description": "Dictionary of whiteboard items (text, sticky, image, browser, youtube, sticker, shape, drawing, widget, page) keyed by item ID."
+        },
+        "lastEditedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the collaborator who performed the latest persisted edit."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest persisted edit."
+        }
+      },
+      "required": ["mapId", "ownerId", "items", "lastEditedBy", "updatedAt"]
+    },
+    "ProcessFlowState": {
+      "title": "ProcessFlowState",
+      "description": "Granular maps of BPMN-inspired Process Flow nodes, orthogonal edges, and swimlanes keyed by ID for atomic concurrent updates.",
+      "type": "object",
+      "properties": {
+        "mapId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent board ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID matching the parent board."
+        },
+        "nodes": {
+          "type": "object",
+          "description": "Dictionary of process flow nodes (events, tasks, gateways, annotations) keyed by node ID (max 300)."
+        },
+        "edges": {
+          "type": "object",
+          "description": "Dictionary of orthogonal connectors keyed by edge ID (max 500)."
+        },
+        "lanes": {
+          "type": "object",
+          "description": "Dictionary of flexible swimlanes keyed by lane ID (max 50)."
+        },
+        "lastEditedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the collaborator who performed the latest persisted edit."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest persisted edit."
+        }
+      },
+      "required": ["mapId", "ownerId", "nodes", "edges", "lanes", "lastEditedBy", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "User-scoped notification for board/workspace joins, live collaborator entries, permission updates, access revocations, and focus-deferred achievements.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique notification identifier."
+        },
+        "recipientUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the user receiving this notification."
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the authenticated user who triggered the notification."
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the actor."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "board_member_joined",
+            "workspace_member_joined",
+            "board_live_join",
+            "achievement_unlocked",
+            "role_changed",
+            "access_revoked"
+          ],
+          "description": "Notification event category."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Short notification headline."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "description": "Notification body details."
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Optional related board, workspace, or achievement ID."
+        },
+        "targetKind": {
+          "type": "string",
+          "enum": ["map", "workspace", "achievement"],
+          "description": "Optional target entity type for click navigation."
+        },
+        "achievementId": {
+          "type": "string",
+          "enum": [
+            "first_map",
+            "map_architect",
+            "map_master",
+            "profile_edited",
+            "profile_complete",
+            "avatar_stylist",
+            "first_invite",
+            "team_connector"
+          ],
+          "description": "Optional unlocked achievement ID when type is achievement_unlocked."
+        },
+        "read": {
+          "type": "boolean",
+          "description": "Whether the recipient has read this notification."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "recipientUid",
+        "actorUid",
+        "actorName",
+        "type",
+        "title",
+        "message",
+        "read",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private-to-owner profile details and gamification progress keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "Private-to-recipient notification inbox for collaborator joins, sharing updates, and focus-deferred achievements."
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Workspace containers for filtering boards and sharing a single workspace with collaborators."
+    },
+    "/workspaces/{workspaceId}/invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/WorkspaceInvite" },
+      "description": "Token-gated invite previews for joining a specific shared workspace."
+    },
+    "/maps/{mapId}": {
+      "schema": { "$ref": "#/entities/MindMap" },
+      "description": "Board metadata (mind maps & whiteboards), optional workspaceId assignment, membership roles, and sharing configuration."
+    },
+    "/maps/{mapId}/invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/InvitePreview" },
+      "description": "Token-gated invite previews for joining a specific shared board."
+    },
+    "/maps/{mapId}/state/{docId}": {
+      "schema": { "$ref": "#/entities/MindMapTree" },
+      "description": "Single-document state ('tree' for mind maps, 'board' for whiteboards, or 'flow' for process flows) keyed by element ID for atomic concurrent writes."
+    }
+  }
+}

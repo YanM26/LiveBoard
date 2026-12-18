@@ -1,0 +1,63 @@
+name: Build & Publish MindWeave Windows Desktop
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'desktop/**'
+      - 'public/pwa-512x512.png'
+      - 'public/pwa-192x192.png'
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: 'Published MindWeave URL to bind into the Windows installer'
+        required: false
+        default: 'https://ais-pre-tsbczolpoboj4x5e5jt2zy-64793905690.us-west2.run.app'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm install
+
+      - name: Build Windows NSIS installer (.exe) and latest.yml
+        working-directory: desktop
+        env:
+          MINDWEAVE_APP_URL: ${{ github.event.inputs.app_url || vars.MINDWEAVE_APP_URL || 'https://ais-pre-tsbczolpoboj4x5e5jt2zy-64793905690.us-west2.run.app' }}
+        run: npm run build:win
+
+      - name: Upload Windows installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mindweave-windows-installer
+          path: |
+            desktop/release/*.exe
+            desktop/release/*.blockmap
+            desktop/release/latest.yml
+
+      - name: Attach artifacts to GitHub Release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            desktop/release/*.exe
+            desktop/release/*.blockmap
+            desktop/release/latest.yml
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

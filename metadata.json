@@ -1,0 +1,8 @@
+{
+  "name": "MindWeave",
+  "description": "Real-time collaborative mind mapping workspace with instant cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
